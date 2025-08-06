@@ -1,11 +1,19 @@
 import { useState } from "react";
 import { Link, useLocation } from "wouter";
+import { Menu, X, Sun, Moon, LogOut, User } from "lucide-react";
 import { useDarkMode } from "@/hooks/useDarkMode";
+import { getCurrentUser, logout } from "@/lib/auth";
 
-export default function Navbar() {
+interface NavbarProps {
+  onLogout: () => void;
+}
+
+export default function Navbar({ onLogout }: NavbarProps) {
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
+  const [showUserMenu, setShowUserMenu] = useState(false);
   const { isDark, toggle: toggleDarkMode } = useDarkMode();
   const [location] = useLocation();
+  const currentUser = getCurrentUser();
 
   const navLinks = [
     { name: "Home", path: "/" },
@@ -20,6 +28,13 @@ export default function Navbar() {
   };
 
   const closeMobileMenu = () => {
+    setIsMobileMenuOpen(false);
+  };
+
+  const handleLogout = () => {
+    logout();
+    onLogout();
+    setShowUserMenu(false);
     setIsMobileMenuOpen(false);
   };
 
@@ -56,21 +71,59 @@ export default function Navbar() {
             ))}
           </div>
 
-          {/* Dark Mode Toggle & Mobile Menu */}
+          {/* User Menu, Dark Mode Toggle & Mobile Menu */}
           <div className="flex items-center space-x-4">
+            {/* User Menu */}
+            <div className="hidden md:block relative">
+              <button
+                onClick={() => setShowUserMenu(!showUserMenu)}
+                className="flex items-center space-x-2 p-2 rounded-2xl bg-gray-100 dark:bg-gray-800 hover:bg-gray-200 dark:hover:bg-gray-700 transition-all duration-300 ease-in-out"
+              >
+                <User className="w-5 h-5 text-gray-600 dark:text-gray-300" />
+                <span className="text-sm font-medium text-gray-700 dark:text-gray-300">
+                  {currentUser?.username}
+                </span>
+              </button>
+
+              {/* User Dropdown */}
+              {showUserMenu && (
+                <div className="absolute right-0 mt-2 w-48 bg-white dark:bg-gray-800 rounded-xl shadow-lg border border-gray-200 dark:border-gray-700 py-1 z-50">
+                  <div className="px-4 py-2 border-b border-gray-200 dark:border-gray-700">
+                    <p className="text-sm font-medium text-gray-900 dark:text-white">
+                      {currentUser?.username}
+                    </p>
+                    <p className="text-xs text-gray-500 dark:text-gray-400">
+                      {currentUser?.email}
+                    </p>
+                  </div>
+                  <Link
+                    href="/profile"
+                    className="flex items-center px-4 py-2 text-sm text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700"
+                    onClick={() => setShowUserMenu(false)}
+                  >
+                    <User className="w-4 h-4 mr-3" />
+                    Profile Settings
+                  </Link>
+                  <button
+                    onClick={handleLogout}
+                    className="flex items-center w-full px-4 py-2 text-sm text-red-600 dark:text-red-400 hover:bg-gray-100 dark:hover:bg-gray-700"
+                  >
+                    <LogOut className="w-4 h-4 mr-3" />
+                    Sign Out
+                  </button>
+                </div>
+              )}
+            </div>
+
             <button
               onClick={toggleDarkMode}
               className="p-2 rounded-2xl bg-gray-100 dark:bg-gray-800 hover:bg-gray-200 dark:hover:bg-gray-700 transition-all duration-300 ease-in-out"
               aria-label="Toggle dark mode"
             >
               {isDark ? (
-                <svg className="w-5 h-5 text-yellow-400" fill="currentColor" viewBox="0 0 24 24">
-                  <path d="M12 2.25a.75.75 0 01.75.75v2.25a.75.75 0 01-1.5 0V3a.75.75 0 01.75-.75zM7.5 12a4.5 4.5 0 119 0 4.5 4.5 0 01-9 0zM18.894 6.166a.75.75 0 00-1.06-1.06l-1.591 1.59a.75.75 0 101.06 1.061l1.591-1.59zM21.75 12a.75.75 0 01-.75.75h-2.25a.75.75 0 010-1.5H21a.75.75 0 01.75.75zM17.834 18.894a.75.75 0 001.06-1.06l-1.59-1.591a.75.75 0 10-1.061 1.06l1.59 1.591zM12 18a.75.75 0 01.75.75V21a.75.75 0 01-1.5 0v-2.25A.75.75 0 0112 18zM7.758 17.303a.75.75 0 00-1.061-1.06l-1.591 1.59a.75.75 0 001.06 1.061l1.591-1.59zM6 12a.75.75 0 01-.75.75H3a.75.75 0 010-1.5h2.25A.75.75 0 016 12zM6.697 7.757a.75.75 0 001.06-1.06l-1.59-1.591a.75.75 0 00-1.061 1.06l1.59 1.591z"/>
-                </svg>
+                <Sun className="w-5 h-5 text-yellow-400" />
               ) : (
-                <svg className="w-5 h-5 text-gray-600" fill="currentColor" viewBox="0 0 24 24">
-                  <path d="M9.528 1.718a.75.75 0 01.162.819A8.97 8.97 0 009 6a9 9 0 009 9 8.97 8.97 0 003.463-.69.75.75 0 01.981.98 10.503 10.503 0 01-9.694 6.46c-5.799 0-10.5-4.701-10.5-10.5 0-4.368 2.667-8.112 6.46-9.694a.75.75 0 01.818.162z"/>
-                </svg>
+                <Moon className="w-5 h-5 text-gray-600" />
               )}
             </button>
 
@@ -80,9 +133,11 @@ export default function Navbar() {
               className="md:hidden p-2 rounded-2xl bg-gray-100 dark:bg-gray-800 hover:bg-gray-200 dark:hover:bg-gray-700 transition-all duration-300 ease-in-out"
               aria-label="Open menu"
             >
-              <svg className="w-6 h-6 text-gray-600 dark:text-gray-300" fill="currentColor" viewBox="0 0 24 24">
-                <path d="M3 12h18m-9 6h9m-9-12h9"/>
-              </svg>
+              {isMobileMenuOpen ? (
+                <X className="w-6 h-6 text-gray-600 dark:text-gray-300" />
+              ) : (
+                <Menu className="w-6 h-6 text-gray-600 dark:text-gray-300" />
+              )}
             </button>
           </div>
         </div>
@@ -106,6 +161,25 @@ export default function Navbar() {
                 {link.name}
               </Link>
             ))}
+            
+            {/* Mobile User Info */}
+            <div className="pt-4 border-t border-gray-200 dark:border-gray-700 mt-4">
+              <div className="px-3 py-2">
+                <p className="text-sm font-medium text-gray-900 dark:text-white">
+                  {currentUser?.username}
+                </p>
+                <p className="text-xs text-gray-500 dark:text-gray-400">
+                  {currentUser?.email}
+                </p>
+              </div>
+              <button
+                onClick={handleLogout}
+                className="flex items-center w-full px-3 py-2 text-sm text-red-600 dark:text-red-400 hover:bg-gray-100 dark:hover:bg-gray-800 rounded-xl"
+              >
+                <LogOut className="w-4 h-4 mr-3" />
+                Sign Out
+              </button>
+            </div>
           </div>
         </div>
       )}
