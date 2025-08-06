@@ -1,7 +1,11 @@
 import { useLocation } from "wouter";
+import { getUserProfile } from "@/lib/userProfile";
+import QuotesWidget from "@/components/QuotesWidget";
+import NotificationManager from "@/components/NotificationManager";
 
 export default function Home() {
   const [, setLocation] = useLocation();
+  const profile = getUserProfile();
 
   return (
     <section className="min-h-screen flex items-center justify-center px-4 py-16 hero-gradient">
@@ -16,11 +20,14 @@ export default function Home() {
           </div>
           
           <h1 className="text-5xl md:text-6xl font-bold text-gray-900 dark:text-white mb-6 leading-tight">
-            Your supportive space, <span className="text-teal-500">anytime</span>.
+            {profile ? `Welcome back, ${profile.name}` : "Your supportive space"}, <span className="text-teal-500">{profile ? "ready to listen" : "anytime"}</span>.
           </h1>
           
           <p className="text-xl md:text-2xl text-gray-600 dark:text-gray-300 mb-12 max-w-3xl mx-auto leading-relaxed">
-            MindMate is your private, caring mental health companion. Share your thoughts, track your mood, and find helpful resources—whenever you need support.
+            {profile 
+              ? "How are you feeling today? I'm here to support you on your mental wellness journey."
+              : "MindMate is your private, caring mental health companion. Share your thoughts, track your mood, and find helpful resources—whenever you need support."
+            }
           </p>
           
           <div className="flex flex-col sm:flex-row gap-4 justify-center">
@@ -45,8 +52,13 @@ export default function Home() {
           </div>
         </div>
 
+        {/* Notification Reminder */}
+        <div className="mt-8">
+          <NotificationManager />
+        </div>
+
         {/* Feature Cards */}
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-6 mt-20 animate-slide-up">
+        <div className="grid grid-cols-1 md:grid-cols-4 gap-6 mt-20 animate-slide-up">
           <div className="bg-white/70 dark:bg-gray-800/70 backdrop-blur-sm rounded-2xl p-6 shadow-lg hover:shadow-xl transition-all duration-300 ease-in-out">
             <div className="text-teal-500 text-3xl mb-4">
               <svg className="w-12 h-12 mx-auto" fill="currentColor" viewBox="0 0 24 24">
@@ -76,6 +88,9 @@ export default function Home() {
             <h3 className="text-xl font-semibold text-gray-900 dark:text-white mb-2">Caring Support</h3>
             <p className="text-gray-600 dark:text-gray-300">Compassionate responses tailored to your needs.</p>
           </div>
+
+          {/* Daily Quote Widget */}
+          <QuotesWidget />
         </div>
       </div>
     </section>

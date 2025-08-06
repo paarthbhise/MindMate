@@ -2,35 +2,61 @@ import { useState, useEffect, useRef } from "react";
 import { ChatMessage } from "@/lib/types";
 import { sendMockMessage, checkForCrisisKeywords } from "@/services/mockChat";
 import { useToast } from "@/hooks/use-toast";
+import { useChatHistory } from "@/hooks/useChatHistory";
+import { getUserProfile } from "@/lib/userProfile";
 import MessageBubble from "./MessageBubble";
 import LoadingSpinner from "./LoadingSpinner";
 import SafetyModal from "./SafetyModal";
 import { useLocation } from "wouter";
 
 export default function ChatWindow() {
-  const [messages, setMessages] = useState<ChatMessage[]>([]);
+  const { chatHistory, addMessage, clearHistory, isLoaded } = useChatHistory();
   const [inputValue, setInputValue] = useState("");
   const [isTyping, setIsTyping] = useState(false);
   const [showSafetyModal, setShowSafetyModal] = useState(false);
+  const [customQuickReplies, setCustomQuickReplies] = useState<string[]>([]);
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const { toast } = useToast();
   const [, setLocation] = useLocation();
 
-  // Initial welcome message
+  // Load custom quick replies from localStorage
   useEffect(() => {
-    const welcomeMessage: ChatMessage = {
-      id: "welcome",
-      text: "Hello! I'm MindMate, your supportive companion. How are you feeling today?",
-      sender: "bot",
-      timestamp: Date.now(),
-    };
-    setMessages([welcomeMessage]);
+    const stored = localStorage.getItem("customQuickReplies");
+    if (stored) {
+      try {
+        setCustomQuickReplies(JSON.parse(stored));
+      } catch (error) {
+        console.error("Failed to parse custom quick replies:", error);
+      }
+    }
   }, []);
+
+  // Initialize chat with personalized welcome message if no history exists
+  useEffect(() => {
+    if (isLoaded && chatHistory.length === 0) {
+      const profile = getUserProfile();
+      const userName = profile?.name || "friend";
+      const hour = new Date().getHours();
+      let greeting = "Hello";
+      
+      if (hour < 12) greeting = "Good morning";
+      else if (hour < 17) greeting = "Good afternoon";
+      else greeting = "Good evening";
+
+      const welcomeMessage: ChatMessage = {
+        id: "welcome",
+        text: `${greeting}, ${userName}! I'm MindMate, your supportive companion. How are you feeling today?`,
+        sender: "bot",
+        timestamp: Date.now(),
+      };
+      addMessage(welcomeMessage);
+    }
+  }, [isLoaded, chatHistory.length, addMessage]);
 
   // Auto scroll to bottom
   useEffect(() => {
     messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
-  }, [messages, isTyping]);
+  }, [chatHistory, isTyping]);
 
   const handleSendMessage = async () => {
     if (!inputValue.trim() || isTyping) return;
@@ -42,7 +68,7 @@ export default function ChatWindow() {
       timestamp: Date.now(),
     };
 
-    setMessages(prev => [...prev, userMessage]);
+    addMessage(userMessage);
     setInputValue("");
 
     // Check for crisis keywords
@@ -64,7 +90,7 @@ export default function ChatWindow() {
         timestamp: Date.now(),
       };
 
-      setMessages(prev => [...prev, botMessage]);
+      addMessage(botMessage);
     } catch (error) {
       toast({
         title: "Error",
@@ -89,12 +115,52 @@ export default function ChatWindow() {
     }
   };
 
-  const quickReplies = [
+  const defaultQuickReplies = [
     "I feel anxious",
     "I'm stressed", 
     "I need support",
     "Tell me about breathing exercises"
   ];
+
+  const allQuickReplies = [...defaultQuickReplies, ...customQuickReplies];
+
+  const addCustomQuickReply = (reply: string) => {
+    if (!customQuickReplies.includes(reply) && reply.trim().length > 0) {
+      const updated = [...customQuickReplies, reply.trim()];
+      setCustomQuickReplies(updated);
+      localStorage.setItem("customQuickReplies", JSON.stringify(updated));
+    }
+  };
+
+  const removeCustomQuickReply = (reply: string) => {
+    const updated = customQuickReplies.filter(r => r !== reply);
+    setCustomQuickReplies(updated);
+    localStorage.setItem("customQuickReplies", JSON.stringify(updated));
+  };
+
+  const handleClearHistory = () => {
+    clearHistory();
+    const profile = getUserProfile();
+    const userName = profile?.name || "friend";
+    const hour = new Date().getHours();
+    let greeting = "Hello";
+    
+    if (hour < 12) greeting = "Good morning";
+    else if (hour < 17) greeting = "Good afternoon";
+    else greeting = "Good evening";
+
+    const welcomeMessage: ChatMessage = {
+      id: "welcome",
+      text: `${greeting}, ${userName}! I'm MindMate, your supportive companion. How are you feeling today?`,
+      sender: "bot",
+      timestamp: Date.now(),
+    };
+    addMessage(welcomeMessage);
+    toast({
+      title: "Chat History Cleared",
+      description: "Starting fresh with a new conversation.",
+    });
+  };
 
   return (
     <div className="max-w-4xl mx-auto">
@@ -126,7 +192,7 @@ export default function ChatWindow() {
 
         {/* Chat Messages */}
         <div className="h-96 overflow-y-auto p-6 space-y-4 bg-gray-50 dark:bg-gray-900 chat-scrollbar">
-          {messages.map((message) => (
+          {chatHistory.map((message: ChatMessage) => (
             <MessageBubble key={message.id} message={message} />
           ))}
           
@@ -147,17 +213,36 @@ export default function ChatWindow() {
 
         {/* Quick Reply Chips */}
         <div className="px-6 py-3 bg-white dark:bg-gray-800 border-t border-gray-100 dark:border-gray-700">
-          <div className="flex flex-wrap gap-2">
-            {quickReplies.map((reply, index) => (
-              <button
-                key={index}
-                onClick={() => handleQuickReply(reply)}
-                disabled={isTyping}
-                className="bg-gray-100 dark:bg-gray-700 hover:bg-teal-100 dark:hover:bg-teal-900 text-gray-700 dark:text-gray-300 px-3 py-2 rounded-2xl text-sm transition-all duration-300 ease-in-out disabled:opacity-50 disabled:cursor-not-allowed"
-              >
-                {reply}
-              </button>
+          <div className="flex flex-wrap gap-2 mb-2">
+            {allQuickReplies.map((reply: string, index: number) => (
+              <div key={index} className="flex items-center">
+                <button
+                  onClick={() => handleQuickReply(reply)}
+                  disabled={isTyping}
+                  className="bg-gray-100 dark:bg-gray-700 hover:bg-teal-100 dark:hover:bg-teal-900 text-gray-700 dark:text-gray-300 px-3 py-2 rounded-2xl text-sm transition-all duration-300 ease-in-out disabled:opacity-50 disabled:cursor-not-allowed"
+                >
+                  {reply}
+                </button>
+                {customQuickReplies.includes(reply) && (
+                  <button
+                    onClick={() => removeCustomQuickReply(reply)}
+                    className="ml-2 text-red-400 hover:text-red-600 text-xs"
+                    title="Remove custom reply"
+                  >
+                    ×
+                  </button>
+                )}
+              </div>
             ))}
+          </div>
+          <div className="flex items-center space-x-2 text-xs text-gray-500 dark:text-gray-400">
+            <span>Tip: Send a message to add it as a quick reply</span>
+            <button
+              onClick={handleClearHistory}
+              className="text-red-400 hover:text-red-600 underline"
+            >
+              Clear History
+            </button>
           </div>
         </div>
 

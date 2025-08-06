@@ -12,6 +12,7 @@ export default function Navbar() {
     { name: "Chat", path: "/chat" },
     { name: "Mood", path: "/mood" },
     { name: "Resources", path: "/resources" },
+    { name: "Profile", path: "/profile" },
   ];
 
   const toggleMobileMenu = () => {
