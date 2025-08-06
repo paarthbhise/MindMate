@@ -1,0 +1,127 @@
+You are an expert React.js + Tailwind CSS frontend developer.
+In a Replit React + Vite environment, build the complete frontend for “MindMate – Mental Health Chatbot” with a clean, modern, minimalistic, sleek, and attractive UI.
+This version must run entirely in mock mode — no API keys, no backend calls yet.
+
+Setup in Replit
+Select "React + Vite" template in Replit.
+
+Install Tailwind CSS:
+
+csharp
+Copy
+Edit
+npm install -D tailwindcss postcss autoprefixer
+npx tailwindcss init -p
+Configure Tailwind in tailwind.config.js:
+
+js
+Copy
+Edit
+content: ["./index.html", "./src/**/*.{js,jsx}"],
+theme: { extend: {} },
+plugins: [],
+In src/index.css add:
+
+css
+Copy
+Edit
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+Install extra dependencies:
+
+nginx
+Copy
+Edit
+npm install react-router-dom lucide-react
+Design Style
+Primary: calming teal (#0ea5a4)
+
+Backgrounds: light neutrals (#f9fafb, #f3f4f6)
+
+Rounded corners (rounded-2xl) + soft shadows
+
+Smooth hover effects, transitions (ease-in-out duration-300)
+
+Minimal spacing & clean typography
+
+Mobile-first responsive design
+
+Light/dark mode toggle with preference saved in localStorage
+
+Folder Structure
+css
+Copy
+Edit
+src/
+  components/
+    Navbar.jsx
+    ChatWindow.jsx
+    MessageBubble.jsx
+    MoodTracker.jsx
+    ResourceCard.jsx
+    LoadingSpinner.jsx
+  pages/
+    Home.jsx
+    Chat.jsx
+    Mood.jsx
+    Resources.jsx
+  services/
+    mockChat.js
+  App.jsx
+  main.jsx
+  index.css
+Features
+Navbar: Sticky, translucent, logo + nav links, collapsible mobile menu.
+Home Page: Hero with gradient background, headline “Your supportive space, anytime.”, Start Chat button.
+Chat Page: Card container, scrollable history, teal user bubbles, gray bot bubbles, typing indicator, quick-reply chips.
+Mood Page: Emoji picker or slider, store moods in localStorage, simple history chart.
+Resources Page: Grid of ResourceCard components with icons, titles, descriptions, links.
+
+Mock Chat Service
+services/mockChat.js:
+
+js
+Copy
+Edit
+export async function sendMockMessage(userMessage) {
+  return new Promise((resolve) => {
+    setTimeout(() => {
+      const replies = [
+        "I'm here for you. Tell me more.",
+        "That sounds tough. How are you coping?",
+        "I understand. Would you like some calming exercises?",
+        "It’s okay to feel this way. You’re not alone."
+      ];
+      resolve(replies[Math.floor(Math.random() * replies.length)]);
+    }, 800);
+  });
+}
+Use only this mock function for now. Comment where API integration will go later.
+
+Safety Modal
+Detect red-flag words (suicide, self-harm, hopeless, etc.) in chat.
+
+Show modal with disclaimer + helpline numbers + “Go to Resources” button.
+
+UI Polish
+Page fade/slide animations
+
+Toast notifications for errors
+
+Disable send button while bot is typing
+
+Auto-scroll chat to latest message
+
+Deliverables
+Fully styled modern React + Tailwind UI in Replit
+
+All pages functional with mock chatbot
+
+README.md in project root with:
+
+How to run
+
+Feature list
+
+How to connect backend later
