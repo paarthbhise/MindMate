@@ -1,8 +1,8 @@
 import { useState } from "react";
 import { Link, useLocation } from "wouter";
-import { Menu, X, Sun, Moon, LogOut, User } from "lucide-react";
-import { useDarkMode } from "@/hooks/useDarkMode";
+import { Menu, X, LogOut, User } from "lucide-react";
 import { getCurrentUser, logout } from "@/lib/auth";
+import ThemeSelector from "./ThemeSelector";
 
 interface NavbarProps {
   onLogout: () => void;
@@ -11,7 +11,6 @@ interface NavbarProps {
 export default function Navbar({ onLogout }: NavbarProps) {
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
   const [showUserMenu, setShowUserMenu] = useState(false);
-  const { isDark, toggle: toggleDarkMode } = useDarkMode();
   const [location] = useLocation();
   const currentUser = getCurrentUser();
 
@@ -115,17 +114,7 @@ export default function Navbar({ onLogout }: NavbarProps) {
               )}
             </div>
 
-            <button
-              onClick={toggleDarkMode}
-              className="p-2 rounded-2xl bg-gray-100 dark:bg-gray-800 hover:bg-gray-200 dark:hover:bg-gray-700 transition-all duration-300 ease-in-out"
-              aria-label="Toggle dark mode"
-            >
-              {isDark ? (
-                <Sun className="w-5 h-5 text-yellow-400" />
-              ) : (
-                <Moon className="w-5 h-5 text-gray-600" />
-              )}
-            </button>
+            <ThemeSelector />
 
             {/* Mobile menu button */}
             <button

@@ -21,15 +21,19 @@ export function useChatHistory() {
   }, []);
 
   const addMessage = (message: ChatMessage) => {
-    const updatedHistory = [...chatHistory, message];
-    setChatHistory(updatedHistory);
-    localStorage.setItem("chatHistory", JSON.stringify(updatedHistory));
+    setChatHistory(prevHistory => {
+      const updatedHistory = [...prevHistory, message];
+      localStorage.setItem("chatHistory", JSON.stringify(updatedHistory));
+      return updatedHistory;
+    });
   };
 
   const addMessages = (messages: ChatMessage[]) => {
-    const updatedHistory = [...chatHistory, ...messages];
-    setChatHistory(updatedHistory);
-    localStorage.setItem("chatHistory", JSON.stringify(updatedHistory));
+    setChatHistory(prevHistory => {
+      const updatedHistory = [...prevHistory, ...messages];
+      localStorage.setItem("chatHistory", JSON.stringify(updatedHistory));
+      return updatedHistory;
+    });
   };
 
   const clearHistory = () => {
@@ -38,9 +42,11 @@ export function useChatHistory() {
   };
 
   const deleteMessage = (messageId: string) => {
-    const updatedHistory = chatHistory.filter(msg => msg.id !== messageId);
-    setChatHistory(updatedHistory);
-    localStorage.setItem("chatHistory", JSON.stringify(updatedHistory));
+    setChatHistory(prevHistory => {
+      const updatedHistory = prevHistory.filter(msg => msg.id !== messageId);
+      localStorage.setItem("chatHistory", JSON.stringify(updatedHistory));
+      return updatedHistory;
+    });
   };
 
   return {

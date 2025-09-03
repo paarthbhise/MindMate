@@ -10,11 +10,15 @@ import SafetyModal from "./SafetyModal";
 import { useLocation } from "wouter";
 
 export default function ChatWindow() {
-  const { chatHistory, addMessage, clearHistory, isLoaded } = useChatHistory();
+  const { chatHistory, addMessage, addMessages, clearHistory, deleteMessage, isLoaded } = useChatHistory();
   const [inputValue, setInputValue] = useState("");
   const [isTyping, setIsTyping] = useState(false);
   const [showSafetyModal, setShowSafetyModal] = useState(false);
-  const [customQuickReplies, setCustomQuickReplies] = useState<string[]>([]);
+  interface QuickReply {
+    id: string;
+    text: string;
+  }
+  const [customQuickReplies, setCustomQuickReplies] = useState<QuickReply[]>([]);
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const { toast } = useToast();
   const [, setLocation] = useLocation();
@@ -24,7 +28,21 @@ export default function ChatWindow() {
     const stored = localStorage.getItem("customQuickReplies");
     if (stored) {
       try {
-        setCustomQuickReplies(JSON.parse(stored));
+        const parsed = JSON.parse(stored);
+        // Handle both old format (string[]) and new format (QuickReply[])
+        if (Array.isArray(parsed)) {
+          if (parsed.length > 0 && typeof parsed[0] === 'string') {
+            // Convert old format to new format
+            const converted = parsed.map((text: string) => ({
+              id: Date.now().toString() + Math.random().toString(36).substring(2, 9),
+              text
+            }));
+            setCustomQuickReplies(converted);
+            localStorage.setItem("customQuickReplies", JSON.stringify(converted));
+          } else {
+            setCustomQuickReplies(parsed);
+          }
+        }
       } catch (error) {
         console.error("Failed to parse custom quick replies:", error);
       }
@@ -44,18 +62,24 @@ export default function ChatWindow() {
       else greeting = "Good evening";
 
       const welcomeMessage: ChatMessage = {
-        id: "welcome",
+        id: "welcome-" + Date.now().toString(),
         text: `${greeting}, ${userName}! I'm MindMate, your supportive companion. How are you feeling today?`,
-        sender: "bot",
+        sender: 'bot' as 'bot',
         timestamp: Date.now(),
       };
       addMessage(welcomeMessage);
     }
-  }, [isLoaded, chatHistory.length, addMessage]);
+    // Only run this effect once when isLoaded becomes true
+  }, [isLoaded]);
 
   // Auto scroll to bottom
   useEffect(() => {
-    messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
+    // Use a small timeout to ensure DOM updates are complete before scrolling
+    const scrollTimeout = setTimeout(() => {
+      messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
+    }, 100);
+    
+    return () => clearTimeout(scrollTimeout);
   }, [chatHistory, isTyping]);
 
   const handleSendMessage = async () => {
@@ -64,15 +88,29 @@ export default function ChatWindow() {
     const userMessage: ChatMessage = {
       id: Date.now().toString(),
       text: inputValue.trim(),
-      sender: "user",
+      sender: 'user' as 'user',
       timestamp: Date.now(),
     };
 
-    addMessage(userMessage);
+    // Store the message text before clearing the input
+    const messageText = inputValue.trim();
+    
+    // Clear input field immediately to improve user experience
     setInputValue("");
+    
+    // Add the message to chat history
+    addMessage(userMessage);
+    
+    // Check if this message should be added as a custom quick reply
+    if (messageText.length > 5 && 
+        messageText.length < 50 && 
+        !defaultQuickReplies.some(reply => reply.text === messageText) && 
+        !customQuickReplies.some(reply => reply.text === messageText)) {
+      addCustomQuickReply(messageText);
+    }
 
     // Check for crisis keywords
-    if (checkForCrisisKeywords(userMessage.text)) {
+    if (checkForCrisisKeywords(messageText)) {
       setShowSafetyModal(true);
       return;
     }
@@ -81,12 +119,12 @@ export default function ChatWindow() {
     setIsTyping(true);
 
     try {
-      const botResponse = await sendMockMessage(userMessage.text);
+      const botResponse = await sendMockMessage(messageText);
       
       const botMessage: ChatMessage = {
         id: (Date.now() + 1).toString(),
         text: botResponse,
-        sender: "bot",
+        sender: 'bot' as 'bot',
         timestamp: Date.now(),
       };
 
@@ -102,40 +140,51 @@ export default function ChatWindow() {
     }
   };
 
-  const handleQuickReply = (reply: string) => {
-    setInputValue(reply);
+  const handleQuickReply = (reply: string | QuickReply) => {
+    const text = typeof reply === 'string' ? reply : reply.text;
+    setInputValue(text);
     // Auto-send after setting the value
     setTimeout(() => handleSendMessage(), 100);
   };
 
-  const handleKeyPress = (e: React.KeyboardEvent) => {
-    if (e.key === "Enter" && !e.shiftKey) {
+  const handleKeyDown = (e: React.KeyboardEvent) => {
+    if (e.key === "Enter" && !e.shiftKey && inputValue.trim() !== '') {
       e.preventDefault();
       handleSendMessage();
     }
   };
 
-  const defaultQuickReplies = [
-    "I feel anxious",
-    "I'm stressed", 
-    "I need support",
-    "Tell me about breathing exercises"
+  const defaultQuickReplies: QuickReply[] = [
+    { id: 'default-1', text: "I feel anxious" },
+    { id: 'default-2', text: "I'm stressed" }, 
+    { id: 'default-3', text: "I need support" },
+    { id: 'default-4', text: "Tell me about breathing exercises" }
   ];
 
   const allQuickReplies = [...defaultQuickReplies, ...customQuickReplies];
 
-  const addCustomQuickReply = (reply: string) => {
-    if (!customQuickReplies.includes(reply) && reply.trim().length > 0) {
-      const updated = [...customQuickReplies, reply.trim()];
+  const addCustomQuickReply = (text: string) => {
+    if (!customQuickReplies.some(r => r.text === text) && text.trim().length > 0) {
+      const newReply: QuickReply = {
+        id: Date.now().toString() + Math.random().toString(36).substring(2, 9),
+        text: text.trim()
+      };
+      const updated = [...customQuickReplies, newReply];
       setCustomQuickReplies(updated);
       localStorage.setItem("customQuickReplies", JSON.stringify(updated));
     }
   };
 
-  const removeCustomQuickReply = (reply: string) => {
-    const updated = customQuickReplies.filter(r => r !== reply);
-    setCustomQuickReplies(updated);
-    localStorage.setItem("customQuickReplies", JSON.stringify(updated));
+  const removeCustomQuickReply = (replyToRemove: QuickReply | string) => {
+    const idToRemove = typeof replyToRemove === 'string' 
+      ? customQuickReplies.find(r => r.text === replyToRemove)?.id
+      : replyToRemove.id;
+    
+    if (idToRemove) {
+      const updated = customQuickReplies.filter(r => r.id !== idToRemove);
+      setCustomQuickReplies(updated);
+      localStorage.setItem("customQuickReplies", JSON.stringify(updated));
+    }
   };
 
   const handleClearHistory = () => {
@@ -150,9 +199,9 @@ export default function ChatWindow() {
     else greeting = "Good evening";
 
     const welcomeMessage: ChatMessage = {
-      id: "welcome",
+      id: "welcome-" + Date.now().toString(),
       text: `${greeting}, ${userName}! I'm MindMate, your supportive companion. How are you feeling today?`,
-      sender: "bot",
+      sender: 'bot' as 'bot',
       timestamp: Date.now(),
     };
     addMessage(welcomeMessage);
@@ -164,19 +213,19 @@ export default function ChatWindow() {
 
   return (
     <div className="max-w-4xl mx-auto">
-      <div className="bg-white dark:bg-gray-800 rounded-2xl shadow-xl overflow-hidden">
+      <div className="bg-card rounded-2xl shadow-xl overflow-hidden border border-border animate-fade-in">
         {/* Chat Header */}
-        <div className="bg-gradient-to-r from-teal-500 to-teal-600 px-6 py-4">
+        <div className="gradient-bg px-6 py-4">
           <div className="flex items-center justify-between">
             <div className="flex items-center space-x-3">
-              <div className="w-10 h-10 bg-white/20 rounded-full flex items-center justify-center">
+              <div className="w-10 h-10 bg-white/20 rounded-full flex items-center justify-center animate-pulse-slow">
                 <svg className="w-6 h-6 text-white" fill="currentColor" viewBox="0 0 24 24">
                   <path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-1 17.93c-3.95-.49-7-3.85-7-7.93 0-.62.08-1.21.21-1.79L9 15v1c0 1.1.9 2 2 2v1.93zm6.9-2.54c-.26-.81-1-1.39-1.9-1.39h-1v-3c0-.55-.45-1-1-1H8v-2h2c.55 0 1-.45 1-1V7h2c1.1 0 2-.9 2-2v-.41c2.93 1.19 5 4.06 5 7.41 0 2.08-.8 3.97-2.1 5.39z"/>
                 </svg>
               </div>
               <div>
                 <h2 className="text-white font-semibold text-lg">MindMate Assistant</h2>
-                <p className="text-teal-100 text-sm">Here to listen and support you</p>
+                <p className="text-primary-foreground/80 text-sm">Here to listen and support you</p>
               </div>
             </div>
             <button
@@ -191,19 +240,31 @@ export default function ChatWindow() {
         </div>
 
         {/* Chat Messages */}
-        <div className="h-96 overflow-y-auto p-6 space-y-4 bg-gray-50 dark:bg-gray-900 chat-scrollbar">
-          {chatHistory.map((message: ChatMessage) => (
-            <MessageBubble key={message.id} message={message} />
-          ))}
+        <div className="h-[calc(60vh-180px)] min-h-[300px] overflow-y-auto p-6 space-y-4 bg-background/50 chat-scrollbar">
+          {chatHistory.length > 0 ? (
+            <div className="flex flex-col">
+              {chatHistory.map((message: ChatMessage) => (
+                <MessageBubble 
+                  key={message.id} 
+                  message={message} 
+                  onDelete={deleteMessage}
+                />
+              ))}
+            </div>
+          ) : (
+            <div className="text-center text-gray-500 dark:text-gray-400">
+              No messages yet. Start a conversation!
+            </div>
+          )}
           
           {/* Typing Indicator */}
           {isTyping && (
             <div className="flex justify-start animate-fade-in">
-              <div className="bg-white dark:bg-gray-800 rounded-2xl rounded-bl-md px-4 py-3 shadow-md border border-gray-100 dark:border-gray-700">
+              <div className="bg-card rounded-2xl rounded-bl-md px-4 py-3 shadow-md border border-border glass">
                 <div className="flex space-x-1">
-                  <div className="w-2 h-2 bg-gray-400 rounded-full animate-ping"></div>
-                  <div className="w-2 h-2 bg-gray-400 rounded-full animate-ping" style={{animationDelay: '0.2s'}}></div>
-                  <div className="w-2 h-2 bg-gray-400 rounded-full animate-ping" style={{animationDelay: '0.4s'}}></div>
+                  <div className="w-2 h-2 bg-primary rounded-full animate-ping"></div>
+                  <div className="w-2 h-2 bg-primary rounded-full animate-ping" style={{animationDelay: '0.2s'}}></div>
+                  <div className="w-2 h-2 bg-primary rounded-full animate-ping" style={{animationDelay: '0.4s'}}></div>
                 </div>
               </div>
             </div>
@@ -212,18 +273,18 @@ export default function ChatWindow() {
         </div>
 
         {/* Quick Reply Chips */}
-        <div className="px-6 py-3 bg-white dark:bg-gray-800 border-t border-gray-100 dark:border-gray-700">
+        <div className="px-6 py-3 bg-card border-t border-border">
           <div className="flex flex-wrap gap-2 mb-2">
-            {allQuickReplies.map((reply: string, index: number) => (
-              <div key={index} className="flex items-center">
+            {allQuickReplies.map((reply) => (
+              <div key={reply.id} className="flex items-center">
                 <button
-                  onClick={() => handleQuickReply(reply)}
+                  onClick={() => handleQuickReply(reply.text)}
                   disabled={isTyping}
-                  className="bg-gray-100 dark:bg-gray-700 hover:bg-teal-100 dark:hover:bg-teal-900 text-gray-700 dark:text-gray-300 px-3 py-2 rounded-2xl text-sm transition-all duration-300 ease-in-out disabled:opacity-50 disabled:cursor-not-allowed"
+                  className="bg-muted hover:bg-primary/10 text-muted-foreground px-3 py-2 rounded-2xl text-sm transition-all duration-300 ease-in-out disabled:opacity-50 disabled:cursor-not-allowed"
                 >
-                  {reply}
+                  {reply.text}
                 </button>
-                {customQuickReplies.includes(reply) && (
+                {customQuickReplies.some(r => r.id === reply.id) && (
                   <button
                     onClick={() => removeCustomQuickReply(reply)}
                     className="ml-2 text-red-400 hover:text-red-600 text-xs"
@@ -247,21 +308,23 @@ export default function ChatWindow() {
         </div>
 
         {/* Chat Input */}
-        <div className="p-6 bg-white dark:bg-gray-800">
+        <div className="p-6 bg-card">
           <div className="flex space-x-3">
-            <input
-              type="text"
-              value={inputValue}
-              onChange={(e) => setInputValue(e.target.value)}
-              onKeyPress={handleKeyPress}
-              placeholder="Share what's on your mind..."
-              disabled={isTyping}
-              className="flex-1 px-4 py-3 rounded-2xl border border-gray-200 dark:border-gray-600 bg-gray-50 dark:bg-gray-700 text-gray-900 dark:text-gray-100 placeholder-gray-500 dark:placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-teal-500 focus:border-transparent transition-all duration-300 ease-in-out disabled:opacity-50"
-            />
+            <div className="flex-1 relative gradient-border">
+              <input
+                type="text"
+                value={inputValue}
+                onChange={(e) => setInputValue(e.target.value)}
+                onKeyDown={handleKeyDown}
+                placeholder="Share what's on your mind..."
+                disabled={isTyping}
+                className="w-full px-4 py-3 rounded-2xl border border-border bg-background text-foreground placeholder-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary focus:border-transparent transition-all duration-300 ease-in-out disabled:opacity-50"
+              />
+            </div>
             <button
               onClick={handleSendMessage}
               disabled={!inputValue.trim() || isTyping}
-              className="bg-teal-500 hover:bg-teal-600 disabled:bg-gray-300 dark:disabled:bg-gray-600 text-white px-6 py-3 rounded-2xl transition-all duration-300 ease-in-out shadow-md hover:shadow-lg disabled:cursor-not-allowed"
+              className="gradient-bg text-white px-6 py-3 rounded-2xl transition-all duration-300 ease-in-out shadow-md hover:shadow-lg disabled:opacity-50 disabled:cursor-not-allowed"
             >
               <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 19l9 2-9-18-9 18 9-2zm0 0v-8" />

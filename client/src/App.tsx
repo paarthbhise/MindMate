@@ -6,6 +6,7 @@ import { Toaster } from "@/components/ui/toaster";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { getUserProfile } from "@/lib/userProfile";
 import { isAuthenticated } from "@/lib/auth";
+import { ThemeProvider } from './hooks/useTheme.tsx';
 
 import Navbar from "@/components/Navbar";
 import ProtectedRoute from "@/components/ProtectedRoute";
@@ -54,30 +55,35 @@ function App() {
 
   return (
     <QueryClientProvider client={queryClient}>
-      <TooltipProvider>
-        <div className="min-h-screen bg-gray-50 dark:bg-gray-900 transition-colors duration-300 ease-in-out">
-          <ProtectedRoute onAuthSuccess={handleAuthSuccess}>
-            <>
-              {showWelcome && <WelcomeSetup onComplete={handleWelcomeComplete} />}
-              
-              <Navbar onLogout={handleLogout} />
-              <main className="transition-all duration-300 ease-in-out">
-                <Switch>
-                  <Route path="/" component={Home} />
-                  <Route path="/chat" component={Chat} />
-                  <Route path="/mood" component={Mood} />
-                  <Route path="/resources" component={Resources} />
-                  <Route path="/profile" component={Profile} />
-                  <Route component={NotFound} />
-                </Switch>
-              </main>
-              
-              <NotificationManager />
-            </>
-          </ProtectedRoute>
-        </div>
-        <Toaster />
-      </TooltipProvider>
+      <ThemeProvider>
+        <TooltipProvider>
+          <div className="min-h-screen bg-background transition-colors duration-300 ease-in-out">
+            <div className="absolute inset-0 bg-gradient-to-b from-background to-background/80 dark:from-background dark:to-background/95 -z-10 overflow-hidden">
+              <div className="absolute inset-0 bg-[radial-gradient(40%_40%_at_50%_45%,var(--gradient-start)/15%,transparent)] dark:bg-[radial-gradient(40%_40%_at_50%_45%,var(--gradient-start)/5%,transparent)]" />
+            </div>
+            <ProtectedRoute onAuthSuccess={handleAuthSuccess}>
+              <>
+                {showWelcome && <WelcomeSetup onComplete={handleWelcomeComplete} />}
+                
+                <Navbar onLogout={handleLogout} />
+                <main className="transition-all duration-300 ease-in-out animate-fade-in">
+                  <Switch>
+                    <Route path="/" component={Home} />
+                    <Route path="/chat" component={Chat} />
+                    <Route path="/mood" component={Mood} />
+                    <Route path="/resources" component={Resources} />
+                    <Route path="/profile" component={Profile} />
+                    <Route component={NotFound} />
+                  </Switch>
+                </main>
+                
+                <NotificationManager />
+              </>
+            </ProtectedRoute>
+          </div>
+          <Toaster />
+        </TooltipProvider>
+      </ThemeProvider>
     </QueryClientProvider>
   );
 }
